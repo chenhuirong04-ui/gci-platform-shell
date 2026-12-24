@@ -65,6 +65,13 @@
   --ws-action-primary-bg: var(--bg-base);
   --ws-action-primary-text: #ffffff;
 
+  /* INTERACTION STATES — dark workspace (used by workspace-dark.css) */
+  --ws-state-hover: #1b2748;
+  --ws-state-hover-strong: #26345a;
+  --ws-state-primary-hover: color-mix(in srgb, var(--gold-base) 60%, var(--gold-strong));
+  --ws-state-tap: rgba(203, 168, 92, 0.18);
+  --ws-focus-ring: var(--gold-base);
+
   /* DESIGN SYSTEM V1 — TYPE SCALE */
   --fs-label: 11px;
   --fs-xs: 12px;

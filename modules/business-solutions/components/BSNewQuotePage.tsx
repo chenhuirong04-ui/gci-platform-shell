@@ -1468,6 +1468,7 @@ function BSQuotePreviewPanel(p: PreviewProps) {
 
   return (
     <div
+      data-keep-light
       style={{
         background: '#fff',
         borderRadius: 20,
