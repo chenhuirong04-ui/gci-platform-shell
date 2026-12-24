@@ -226,6 +226,7 @@ export function ServiceQuotePreview({ lang, quote, items, onClose, onEdit, onMar
         {/* Printable content — captured by html2canvas & print window */}
         <div
           ref={printRef}
+          data-keep-light
           style={{
             maxWidth: 860,
             margin: '0 auto',
