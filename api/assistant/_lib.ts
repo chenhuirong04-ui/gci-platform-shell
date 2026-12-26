@@ -265,6 +265,8 @@ export async function executeWrite(
       assistant_unsafe_status: [422, 'unsafe_status'],
       assistant_invalid_priority: [422, 'invalid_priority'],
       assistant_invalid_payload: [422, 'invalid_payload'],
+      assistant_invalid_customer_name: [422, 'invalid_customer_name'],
+      assistant_customer_name_duplicate: [409, 'customer_name_duplicate'],
     };
     const match = Object.entries(known).find(([needle]) => message.includes(needle));
     if (match) return json({ ok: false, error: match[1][1] }, match[1][0]);

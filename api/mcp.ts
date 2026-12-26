@@ -457,6 +457,7 @@ function registerTools(server: McpServer): void {
   customerFieldTool('add_customer_note', 'Add Customer Note', 'Append or set one customer note through the existing audited CRM Action API.', 'notes', z.string().max(5000).nullable());
   customerFieldTool('update_customer_country', 'Update Customer Country', 'Update one customer country through the audited CRM Action API.', 'country', z.string().trim().min(1).max(100));
   customerFieldTool('update_customer_business_type', 'Update Customer Business Type', 'Update one customer business type through the audited CRM Action API.', 'business_type', z.enum(['25H/AI', 'Trade', 'Workforce/Technical Services', 'Ecommerce', 'Other']));
+  customerFieldTool('update_customer_name', 'Update Customer Name', 'Rename one customer (display name only) through the audited CRM Action API. The customer id, follow-ups, quotations and invoices stay linked. Refused with customer_name_duplicate when another active customer already has this name.', 'customer_name', z.string().trim().min(1).max(300));
 
   register(server, 'upsert_contact', {
     title: 'Upsert Customer Contact', description: 'Create or update one contact for one customer. Provide contact_id only for an update.',

@@ -1,13 +1,13 @@
 /**
  * Customer detail panel of the CRM workbench (opens from a row): profile, contacts, projects and the recent follow-up log, plus the two
- * everyday edits — stage and next follow-up date — and "记录跟进". Reads/writes crm_customers, crm_contacts, crm_followups, crm_projects only.
+ * everyday edits — stage and next follow-up date — the customer name (rename) and "记录跟进". Reads/writes crm_customers, crm_contacts, crm_followups, crm_projects only.
  * Tabs 客户文件 / 合规事项 / 公司人员 open the customer's file archive (CrmCustomerFiles, owned by crm_customers.id); the panel widens for them.
  */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { X, Pencil } from 'lucide-react';
 import {
-  listFollowupsForCustomer, updateCustomerStage, updateCustomerNextFollowUp, crmDate, CRM_STAGES,
+  listFollowupsForCustomer, updateCustomerStage, updateCustomerNextFollowUp, updateCustomerName, crmDate, CRM_STAGES,
   type CrmCustomer, type CrmContact, type CrmFollowup,
 } from '../../lib/crmSupabase';
 import { listContactsForCustomer, listProjectsForCustomer, type CrmProject } from '../../lib/crmProjects';
@@ -51,7 +51,12 @@ const EN: Record<string, string> = {
   "主要": "Primary",
   "暂无项目": "No projects yet",
   "还没有跟进记录": "No follow-ups yet",
-  "下一步：": "Next step: "
+  "下一步：": "Next step: ",
+  "修改客户名称": "Rename customer",
+  "客户名称": "Customer name",
+  "保存": "Save",
+  "取消": "Cancel",
+  "只改显示名称，客户编号、跟进、报价和发票的关联不变": "Only the display name changes; the customer ID and its follow-ups, quotes and invoices stay linked"
 };
 // Per-instance translator: each component builds its own from its language context.
 const makeTx = (lang: 'zh' | 'en') => (zh: string): string => (lang === 'en' ? EN[zh] ?? zh : zh);
@@ -60,7 +65,7 @@ const makeTx = (lang: 'zh' | 'en') => (zh: string): string => (lang === 'en' ? E
 interface Props {
   customer: CrmCustomer | null;
   onClose: () => void;
-  /** a stage / next-follow-up change was saved (the list should refresh) */
+  /** a stage / next-follow-up / name change was saved (the list should refresh) */
   onChanged: (customer: CrmCustomer) => void;
   onAddFollowup: (customer: CrmCustomer) => void;
   onOpenGia: (customer: CrmCustomer) => void;
@@ -92,8 +97,12 @@ export function CrmCustomerDrawer({ customer, onClose, onChanged, onAddFollowup,
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<'overview' | CrmFilesTab>('overview');
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const [nameMsg, setNameMsg] = useState('');
 
   useEffect(() => { setC(customer); setMsg(''); }, [customer]);
+  useEffect(() => { setEditingName(false); setNameMsg(''); }, [customer?.id]);
   useEffect(() => { setTab('overview'); }, [customer?.id]);
 
   useEffect(() => {
@@ -125,6 +134,17 @@ export function CrmCustomerDrawer({ customer, onClose, onChanged, onAddFollowup,
     setC(res.customer); onChanged(res.customer);
   };
 
+  const startRename = () => { setNameDraft(c.customer_name || ''); setNameMsg(''); setEditingName(true); };
+  const saveName = async () => {
+    const next = nameDraft.trim();
+    if (next === (c.customer_name || '').trim()) { setEditingName(false); return; }
+    setBusy(true); setNameMsg('');
+    const res = await updateCustomerName(c.id, next);
+    setBusy(false);
+    if (!res.ok) { setNameMsg(res.error); return; }
+    setEditingName(false); setC(res.customer); onChanged(res.customer);
+  };
+
   const row = (label: string, value: React.ReactNode) => (
     <div style={{ display: 'flex', gap: 10, fontSize: 12.5, padding: '3px 0' }}>
       <span style={{ width: 84, flexShrink: 0, color: MUTED }}>{label}</span>
@@ -138,7 +158,25 @@ export function CrmCustomerDrawer({ customer, onClose, onChanged, onAddFollowup,
       <aside style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: tab === 'overview' ? 'min(460px, 100vw)' : 'min(960px, 100vw)', background: '#FFFFFF', borderLeft: `1px solid ${BORD}`, overflowY: 'auto', padding: '20px 22px 28px' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 16 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 700, color: '#0C1B3A', wordBreak: 'break-word' }}>{c.customer_name}</div>
+            {editingName ? (
+              <div>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <input aria-label={tx('客户名称')} autoFocus value={nameDraft} maxLength={300} disabled={busy}
+                    onChange={(e) => setNameDraft(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') saveName(); if (e.key === 'Escape') setEditingName(false); }}
+                    style={{ ...SEL, flex: 1, minWidth: 160, fontSize: 14, fontWeight: 700 }} />
+                  <button onClick={saveName} disabled={busy || !nameDraft.trim()} style={{ padding: '6px 12px', borderRadius: 8, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', background: '#080D1E', border: 'none', color: '#FFFFFF' }}>{tx('保存')}</button>
+                  <button onClick={() => setEditingName(false)} disabled={busy} style={{ padding: '6px 12px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer', background: 'rgba(12,27,58,0.05)', border: `1px solid ${BORD}`, color: MUTED }}>{tx('取消')}</button>
+                </div>
+                <div style={{ fontSize: 11, color: MUTED, marginTop: 4 }}>{tx('只改显示名称，客户编号、跟进、报价和发票的关联不变')}</div>
+                {nameMsg && <div style={{ fontSize: 12, color: '#C53030', marginTop: 4 }}>{nameMsg}</div>}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div style={{ fontSize: 17, fontWeight: 700, color: '#0C1B3A', wordBreak: 'break-word' }}>{c.customer_name}</div>
+                <button onClick={startRename} aria-label={tx('修改客户名称')} title={tx('修改客户名称')} style={{ background: 'transparent', border: 'none', color: MUTED, cursor: 'pointer', padding: 4, flexShrink: 0 }}><Pencil size={14} /></button>
+              </div>
+            )}
             <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{[c.country, c.owner].filter(Boolean).join(' · ') || '—'}</div>
           </div>
           <button onClick={onClose} aria-label={tx('关闭')} style={{ background: 'transparent', border: 'none', color: MUTED, cursor: 'pointer', padding: 4 }}><X size={18} /></button>
