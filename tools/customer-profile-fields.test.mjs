@@ -71,7 +71,15 @@ test('customer_name renames through the same audited RPC and maps the duplicate 
   const originalFetch = globalThis.fetch;
   const payloads = [];
   let reply = () => new Response(JSON.stringify({ ok: true, action: 'customer_update' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
-  globalThis.fetch = async (_url, init = {}) => { payloads.push(JSON.parse(init.body)); return reply(); };
+  const reads = { crm_customers: [{ customer_name: 'Libya villa' }], invoice_drafts: [], service_customers: [] };
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (!u.includes('/rpc/')) {
+      const table = u.split('/rest/v1/')[1].split('?')[0];
+      return new Response(JSON.stringify(reads[table] ?? []), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    payloads.push(JSON.parse(init.body)); return reply();
+  };
   try {
     assert.equal((await call({ customer_name: '  Mr. Fayed ' })).status, 200);
     assert.equal(payloads[0].p_action, 'customer_update');
@@ -84,6 +92,10 @@ test('customer_name renames through the same audited RPC and maps the duplicate 
     const dup = await call({ customer_name: 'Existing Co' });
     assert.equal(dup.status, 409);
     assert.equal((await dup.json()).error, 'customer_name_duplicate');
+    reads.invoice_drafts = [{ id: 'inv-1' }];
+    const linked = await call({ customer_name: 'Mr. Fayed' });
+    assert.equal(linked.status, 409);
+    assert.equal((await linked.json()).error, 'customer_name_linked_by_name');
   } finally {
     globalThis.fetch = originalFetch;
   }

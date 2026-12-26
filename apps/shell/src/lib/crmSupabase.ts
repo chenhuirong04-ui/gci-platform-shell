@@ -708,6 +708,22 @@ export async function updateCustomerName(
   if (dupError) return { ok: false, error: dupError.message };
   const clash = (same ?? []).find((r: { customer_name: string | null }) => (r.customer_name ?? '').trim().toLowerCase() === clean.toLowerCase());
   if (clash) return { ok: false, error: `已有同名客户「${clash.customer_name}」，请换一个名称或先合并` };
+  // Invoice drafts and Business Solutions customers still find this customer by its exact name (no customer_id link):
+  // renaming would hide them from the profile, so refuse until they are re-linked.
+  const { data: cur, error: curError } = await supabase.from('crm_customers').select('customer_name').eq('id', customerId).single();
+  if (curError) return { ok: false, error: curError.message };
+  const oldName = (cur as { customer_name: string | null } | null)?.customer_name ?? '';
+  if (oldName) {
+    const [inv, svc] = await Promise.all([
+      supabase.from('invoice_drafts').select('id', { count: 'exact', head: true }).eq('customer_name', oldName),
+      supabase.from('service_customers').select('id', { count: 'exact', head: true }).eq('customer_name', oldName),
+    ]);
+    if (inv.error) return { ok: false, error: inv.error.message };
+    if (svc.error) return { ok: false, error: svc.error.message };
+    if ((inv.count ?? 0) > 0 || (svc.count ?? 0) > 0) {
+      return { ok: false, error: `这个客户已有 ${inv.count ?? 0} 张发票、${svc.count ?? 0} 条企业服务记录按旧名称关联，改名会让它们在客户档案里看不到，暂不能改名` };
+    }
+  }
   const { data, error } = await supabase
     .from('crm_customers')
     .update({ customer_name: clean, updated_at: new Date().toISOString() })
