@@ -685,6 +685,39 @@ export async function updateCustomerNextFollowUp(
   return { ok: true, customer: data as CrmCustomer };
 }
 
+/**
+ * Rename a customer (display name only). The row id stays the same, so contacts, follow-ups, projects, quotations and
+ * invoices stay linked; documents already issued keep the name they were issued with. A name that another active
+ * customer already uses (case and surrounding spaces ignored) is refused, so the CRM never gets two same-named customers.
+ */
+export async function updateCustomerName(
+  customerId: string,
+  name: string,
+): Promise<{ ok: true; customer: CrmCustomer } | { ok: false; error: string }> {
+  const clean = name.trim();
+  if (!clean) return { ok: false, error: '客户名称不能为空' };
+  if (clean.length > 300) return { ok: false, error: '客户名称最多 300 个字' };
+  const pattern = clean.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+  const { data: same, error: dupError } = await supabase
+    .from('crm_customers')
+    .select('id, customer_name')
+    .eq('is_active', true)
+    .neq('id', customerId)
+    .ilike('customer_name', pattern)
+    .limit(5);
+  if (dupError) return { ok: false, error: dupError.message };
+  const clash = (same ?? []).find((r: { customer_name: string | null }) => (r.customer_name ?? '').trim().toLowerCase() === clean.toLowerCase());
+  if (clash) return { ok: false, error: `已有同名客户「${clash.customer_name}」，请换一个名称或先合并` };
+  const { data, error } = await supabase
+    .from('crm_customers')
+    .update({ customer_name: clean, updated_at: new Date().toISOString() })
+    .eq('id', customerId)
+    .select()
+    .single();
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, customer: data as CrmCustomer };
+}
+
 /** Recent follow-up log of one customer, newest first. */
 export async function listFollowupsForCustomer(
   customerId: string,

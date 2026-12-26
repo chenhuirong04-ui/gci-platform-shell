@@ -112,7 +112,7 @@ test('MCP client lists all required GCI tools with schemas and safety annotation
       'get_finance_context', 'get_customer_receivables', 'get_invoice', 'list_customer_invoices',
       'get_documents', 'get_action_center', 'get_business_overview', 'get_capabilities',
       'update_customer_followup', 'update_next_action', 'update_next_followup_date',
-      'update_customer_priority', 'add_customer_note', 'update_customer_country', 'update_customer_business_type', 'upsert_contact',
+      'update_customer_priority', 'add_customer_note', 'update_customer_country', 'update_customer_business_type', 'update_customer_name', 'upsert_contact',
       'create_quotation_draft', 'update_quotation_draft', 'create_invoice_draft', 'add_internal_task',
       'update_task_status', 'update_task_due_date', 'complete_commitment', 'close_decision',
       'mark_decision_duplicate', 'update_asset_review_status',
@@ -120,7 +120,7 @@ test('MCP client lists all required GCI tools with schemas and safety annotation
       'update_decision_execution_status',
       'preview_invoice_issue', 'issue_invoice', 'preview_quotation_send', 'send_quotation',
     ];
-    assert.equal(result.tools.length, 53);
+    assert.equal(result.tools.length, 54);
     for (const name of required) assert.ok(names.has(name), `missing tool ${name}`);
     for (const tool of result.tools) {
       assert.ok(tool.description);
@@ -135,7 +135,7 @@ test('MCP endpoint accepts the dedicated Claude connector secret', async () => {
   await withClient(async (client) => {
     assert.equal(client.getServerVersion()?.version, '1.4.0');
     const result = await client.listTools();
-    assert.equal(result.tools.length, 53);
+    assert.equal(result.tools.length, 54);
   }, CLAUDE_SECRET);
 });
 

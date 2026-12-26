@@ -66,3 +66,40 @@ test('MCP and migration retain narrow field and role allowlists', async () => {
   assert.match(migration, /to service_role/i);
   assert.doesNotMatch(migration, /alter table|create policy|alter policy/i);
 });
+
+test('customer_name renames through the same audited RPC and maps the duplicate refusal', async () => {
+  const originalFetch = globalThis.fetch;
+  const payloads = [];
+  let reply = () => new Response(JSON.stringify({ ok: true, action: 'customer_update' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  globalThis.fetch = async (_url, init = {}) => { payloads.push(JSON.parse(init.body)); return reply(); };
+  try {
+    assert.equal((await call({ customer_name: '  Mr. Fayed ' })).status, 200);
+    assert.equal(payloads[0].p_action, 'customer_update');
+    assert.equal(payloads[0].p_customer_id, CUSTOMER_ID);
+    assert.deepEqual(payloads[0].p_payload, { customer_name: 'Mr. Fayed' });
+    assert.equal((await call({ customer_name: '   ' })).status, 422);
+    assert.equal((await call({ customer_name: 'x'.repeat(301) })).status, 422);
+    assert.equal((await call({ customer_name: 42 })).status, 422);
+    reply = () => new Response(JSON.stringify({ code: '23505', message: 'assistant_customer_name_duplicate' }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+    const dup = await call({ customer_name: 'Existing Co' });
+    assert.equal(dup.status, 409);
+    assert.equal((await dup.json()).error, 'customer_name_duplicate');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('customer_name migration only extends the audited RPC and checks duplicates', async () => {
+  const [mcp, migration] = await Promise.all([
+    readFile(new URL('../api/mcp.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../supabase/migrations/20261226170000_assistant_crm_customer_name.sql', import.meta.url), 'utf8'),
+  ]);
+  assert.match(mcp, /update_customer_name/);
+  assert.match(migration, /security invoker/i);
+  assert.match(migration, /current_user is distinct from 'service_role'/i);
+  assert.match(migration, /assistant_customer_name_duplicate/);
+  assert.match(migration, /o\.id <> p_customer_id and o\.is_active = true/);
+  assert.match(migration, /insert into assistant_private\.audit_log/);
+  assert.match(migration, /to service_role/i);
+  assert.doesNotMatch(migration, /alter table|create policy|alter policy|drop /i);
+});
